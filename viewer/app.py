@@ -6,7 +6,7 @@ import os
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from typing import Optional
+from typing import Callable, Optional
 
 from viewer.crypto import CryptoError, decrypt_bytes, encrypt_text, is_encrypted_file
 
@@ -22,25 +22,48 @@ def validate_password(password: str) -> Optional[str]:
     return None
 
 
-class PasswordDialog(tk.Toplevel):
-    """Modal password prompt with OK / Cancel."""
+def check_open_password(data: bytes, password: str) -> Optional[str]:
+    """Return an error message if password cannot open the payload, else None."""
+    err = validate_password(password)
+    if err:
+        return err
+    try:
+        decrypt_bytes(data, password)
+    except CryptoError as exc:
+        return str(exc)
+    return None
 
-    def __init__(self, parent: tk.Tk, title: str, prompt: str) -> None:
+
+class PasswordDialog(tk.Toplevel):
+    """Modal password prompt with OK / Cancel.
+
+    If ``check`` is set, OK keeps the dialog open whenever ``check(password)``
+    returns an error string. Only a passing check or Cancel closes it.
+    """
+
+    def __init__(
+        self,
+        parent: tk.Tk,
+        title: str,
+        prompt: str,
+        check: Optional[Callable[[str], Optional[str]]] = None,
+    ) -> None:
         super().__init__(parent)
         self.title(title)
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
         self.result: Optional[str] = None
+        self._check = check
 
         frame = ttk.Frame(self, padding=12)
         frame.pack(fill=tk.BOTH, expand=True)
 
         ttk.Label(frame, text=prompt).pack(anchor=tk.W)
         self._var = tk.StringVar()
-        entry = ttk.Entry(frame, textvariable=self._var, show="*", width=36)
-        entry.pack(fill=tk.X, pady=(8, 12))
-        entry.focus_set()
+        self._entry = ttk.Entry(frame, textvariable=self._var, show="*", width=36)
+        self._entry.pack(fill=tk.X, pady=(8, 12))
+        self._entry.focus_set()
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill=tk.X)
@@ -59,7 +82,15 @@ class PasswordDialog(tk.Toplevel):
         self.wait_window(self)
 
     def _on_ok(self) -> None:
-        self.result = self._var.get()
+        password = self._var.get()
+        if self._check is not None:
+            err = self._check(password)
+            if err:
+                messagebox.showerror(self.title(), err, parent=self)
+                self._entry.selection_range(0, "end")
+                self._entry.focus_set()
+                return
+        self.result = password
         self.destroy()
 
     def _on_cancel(self) -> None:
@@ -122,8 +153,13 @@ class RSAViewerApp(tk.Tk):
             parent=self,
         )
 
-    def _ask_password(self, title: str, prompt: str) -> Optional[str]:
-        dialog = PasswordDialog(self, title, prompt)
+    def _ask_password(
+        self,
+        title: str,
+        prompt: str,
+        check: Optional[Callable[[str], Optional[str]]] = None,
+    ) -> Optional[str]:
+        dialog = PasswordDialog(self, title, prompt, check=check)
         return dialog.result
 
     def open_file(self) -> None:
@@ -152,26 +188,24 @@ class RSAViewerApp(tk.Tk):
             )
             return
 
-        password = self._ask_password("Open file", "Enter the password for this file:")
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError as exc:
+            messagebox.showerror("Cannot open", f"Could not read file:\n{exc}", parent=self)
+            return
+
+        # Wrong password keeps this dialog open; only Cancel exits the open flow.
+        password = self._ask_password(
+            "Open file",
+            "Enter the password for this file:",
+            check=lambda pw: check_open_password(data, pw),
+        )
         if password is None:
             self._set_status("Open cancelled.")
             return
 
-        err = validate_password(password)
-        if err:
-            messagebox.showerror("Cannot open", err, parent=self)
-            return
-
-        try:
-            with open(path, "rb") as fh:
-                data = fh.read()
-            plaintext = decrypt_bytes(data, password)
-        except CryptoError as exc:
-            messagebox.showerror("Cannot open", str(exc), parent=self)
-            return
-        except OSError as exc:
-            messagebox.showerror("Cannot open", f"Could not read file:\n{exc}", parent=self)
-            return
+        plaintext = decrypt_bytes(data, password)
 
         self.text.delete("1.0", tk.END)
         self.text.insert("1.0", plaintext)

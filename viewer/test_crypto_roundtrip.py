@@ -8,7 +8,7 @@ import tempfile
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from viewer.app import validate_password
+from viewer.app import check_open_password, validate_password
 from viewer.crypto import CryptoError, decrypt_bytes, encrypt_text, is_encrypted_file
 
 
@@ -23,6 +23,11 @@ def main() -> None:
 
     blob = encrypt_text(sample, good)
     assert decrypt_bytes(blob, good) == sample, "correct password must decrypt"
+
+    # Open-flow check: wrong password returns error (dialog stays open); correct passes.
+    assert check_open_password(blob, bad) is not None
+    assert check_open_password(blob, "abc") is not None
+    assert check_open_password(blob, good) is None
 
     try:
         decrypt_bytes(blob, bad)

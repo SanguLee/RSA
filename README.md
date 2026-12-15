@@ -60,5 +60,5 @@ After a successful build:
 
 1. Launch the app → empty New document.
 2. Type text, then **Save As** → choose `.rsav` → password popup → OK encrypts.
-3. **Open** → pick `.rsav` → password popup → OK shows decrypted text (Cancel leaves viewer unchanged).
+3. **Open** → pick `.rsav` → password popup → OK with wrong password keeps the dialog open and lets you retry; only **Cancel** aborts. Correct password shows decrypted text.
 4. Edit and **Save** → password popup; must match the password used to open that file.
