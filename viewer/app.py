@@ -66,9 +66,9 @@ class PasswordDialog(tk.Toplevel):
         self._entry.focus_set()
 
         buttons = ttk.Frame(frame)
-        buttons.pack(fill=tk.X)
-        ttk.Button(buttons, text="OK", command=self._on_ok).pack(side=tk.RIGHT, padx=(4, 0))
-        ttk.Button(buttons, text="Cancel", command=self._on_cancel).pack(side=tk.RIGHT)
+        buttons.pack(anchor=tk.CENTER)
+        ttk.Button(buttons, text="OK", command=self._on_ok).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Button(buttons, text="Cancel", command=self._on_cancel).pack(side=tk.LEFT)
 
         self.bind("<Return>", lambda _e: self._on_ok())
         self.bind("<Escape>", lambda _e: self._on_cancel())
