@@ -1,4 +1,4 @@
-"""Headless round-trip tests for password encryption (no GUI)."""
+"""Headless round-trip tests for password encryption and open validation (no GUI)."""
 
 from __future__ import annotations
 
@@ -6,16 +6,20 @@ import os
 import sys
 import tempfile
 
-# Allow running as script from repo root or viewer/
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from viewer.crypto import CryptoError, decrypt_bytes, encrypt_text
+from viewer.app import validate_password
+from viewer.crypto import CryptoError, decrypt_bytes, encrypt_text, is_encrypted_file
 
 
 def main() -> None:
     sample = "id:helloworld, pw:no_matter_WHAT^^"
     good = "@Marceline12"
     bad = "wrong-password"
+
+    assert validate_password("") is not None
+    assert validate_password("abc") is not None  # below MIN_PASSWORD_LEN
+    assert validate_password(good) is None
 
     blob = encrypt_text(sample, good)
     assert decrypt_bytes(blob, good) == sample, "correct password must decrypt"
@@ -30,6 +34,13 @@ def main() -> None:
         path = os.path.join(tmp, "note.rsav")
         with open(path, "wb") as fh:
             fh.write(encrypt_text(sample, good))
+
+        assert is_encrypted_file(path)
+        plain_path = os.path.join(tmp, "plain.txt")
+        with open(plain_path, "w", encoding="utf-8") as fh:
+            fh.write("not encrypted")
+        assert not is_encrypted_file(plain_path)
+
         with open(path, "rb") as fh:
             data = fh.read()
         assert decrypt_bytes(data, good) == sample
@@ -39,14 +50,13 @@ def main() -> None:
         except CryptoError:
             pass
 
-        # Re-save with same password, then reopen
         edited = sample + "\nedited line"
         with open(path, "wb") as fh:
             fh.write(encrypt_text(edited, good))
         with open(path, "rb") as fh:
             assert decrypt_bytes(fh.read(), good) == edited
 
-    print("PASS: save/reopen with correct password works; wrong password fails.")
+    print("PASS: crypto + .rsav validation + password rules OK.")
 
 
 if __name__ == "__main__":

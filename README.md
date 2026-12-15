@@ -6,12 +6,12 @@ Product name is **RSA Viewer**; files are password-encrypted (not RSA public-key
 
 ## Features
 
-- Text area for plaintext
-- Password field
-- **Open** / **Save** / **Save As**
+- Main window: text area + **Open** / **Save** / **Save As** (no password field on the main UI)
+- Password is requested in a popup only when opening or saving
 - Wrong password → cannot decrypt; re-save of an opened file requires the same password
+- Launch with a `.rsav` path (e.g. double-click / file association) → Open flow (password popup)
 
-Encrypted files use the `.rsav` extension.
+Encrypted files use the `.rsav` extension. Passwords must be at least 4 characters.
 
 ## Run from source (Windows)
 
@@ -19,6 +19,8 @@ Encrypted files use the `.rsav` extension.
 cd path\to\RSA
 pip install -r requirements.txt
 python -m viewer
+# open a file on launch:
+python -m viewer path\to\note.rsav
 ```
 
 ## Headless crypto test
@@ -49,16 +51,14 @@ After a successful build:
 
 (full path example: `C:\Users\seoul\Documents\python_code\RSA\dist\RSAViewer.exe`)
 
-Double-click `RSAViewer.exe`, or run it from PowerShell:
-
 ```powershell
 .\dist\RSAViewer.exe
+.\dist\RSAViewer.exe .\note.rsav
 ```
 
 ## Usage
 
-1. Type text (e.g. `id:helloworld, pw:no_matter_WHAT^^`).
-2. Enter a password (e.g. `@Marceline12`).
-3. **Save As** → choose a `.rsav` file.
-4. **Open** the file later with the same password to edit; wrong password fails.
-5. **Save** keeps using the open-session password; a mismatched password field is refused.
+1. Launch the app → empty New document.
+2. Type text, then **Save As** → choose `.rsav` → password popup → OK encrypts.
+3. **Open** → pick `.rsav` → password popup → OK shows decrypted text (Cancel leaves viewer unchanged).
+4. Edit and **Save** → password popup; must match the password used to open that file.
